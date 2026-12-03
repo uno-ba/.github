@@ -9,7 +9,6 @@ branch and a pull request.** No long-lived `develop`, `release` or per-person br
 
 ```sh
 git config core.hooksPath .githooks   # local checks: no direct push to main, commit message format
-npm ci                                # docs site dependencies
 git config pull.rebase true           # pull rebases instead of making merge commits
 ```
 
