@@ -2,55 +2,31 @@
 
 Applies to every repository in the [uno-ba](https://github.com/uno-ba) organization.
 
-One rule above all: **`main` is always releasable, and every change reaches it through a short-lived
-branch and a pull request.** No long-lived `develop`, `release` or per-person branches.
+While one developer works on the platform, **changes go straight to `main`** in small commits. `main`
+stays green: each repository's quick check runs before the commit, and CI checks everything after the push.
+A red CI is fixed by the next commit. A pull request is opened only for a risky change (e.g. a framework
+upgrade). When a second developer joins or production starts, the branch-and-pull-request flow returns.
 
 ## Setup (once per clone)
 
 ```sh
-git config core.hooksPath .githooks   # local checks: no direct push to main, commit message format
+git config core.hooksPath .githooks   # commit message format
 git config pull.rebase true           # pull rebases instead of making merge commits
 ```
 
 ## Daily flow
 
 ```sh
-git switch main && git pull                  # start from the latest main
-git switch -c feat/permits-applications      # one branch per change
-# ... commit ...
-git fetch origin && git rebase origin/main   # stay current; repeat at least daily
-git push                                     # first push sets upstream automatically
-# open a pull request → review → "Squash and merge" → the branch is deleted
-git switch main && git pull --prune
-git branch -D feat/permits-applications      # capital -D: see below
+git pull                    # start from the latest main
+# ... change, run the repository's check (platform: cargo xtask check), commit ...
+git pull && git push        # rebase onto what another computer pushed, then push
 ```
 
-> **Why `-D`:** a squash merge puts *one new commit* on `main`, so Git does not see your branch's commits
-> as merged and `git branch -d` refuses. Once the PR shows *Merged*, `-D` is safe. Check first if unsure:
-> `git diff main feat/permits-applications` prints nothing when everything landed.
+- **Two computers:** one module or document at a time on one computer. Unfinished work that has to move
+  to the other computer goes to a branch `wip/<topic>` (no pull request), and is rebased onto `main` there.
+- **Never rewrite `main`.** No force push to `main`; force-pushing a `wip/` branch is fine.
 
-- **Keep branches small and short:** merged within 1–3 days. A big feature lands as several PRs; unfinished
-  work is hidden behind a feature flag, not kept on a branch.
-- **Rebase, never merge `main` into your branch.** If a rebase gets messy, `git rebase --abort` and ask.
-- **Never rewrite `main`.** Force-pushing your *own* branch after a rebase is fine:
-  `git push --force-with-lease`.
-
-## Branch names
-
-`<type>/<short-description>`, lower case, words joined by `-`:
-
-| Type | For | Example |
-|---|---|---|
-| `feat/` | New behaviour | `feat/permits-applications` |
-| `fix/` | Bug fix | `fix/fee-rounding` |
-| `docs/` | Documentation only | `docs/gate-a-criteria` |
-| `refactor/` | Code change with no behaviour change | `refactor/kernel-audit-api` |
-| `chore/` | Tooling, dependencies, CI | `chore/ci-docs-build` |
-| `hotfix/` | Urgent production fix | `hotfix/login-timeout` |
-
-Add the issue or requirement ID when there is one: `feat/PRM-APP-001-submit-application`.
-
-## Commit messages and PR titles
+## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`
 
@@ -61,8 +37,8 @@ docs(architecture): add ADR 0006 message broker
 ```
 
 Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-Scope = cell, module or docs area. Pull requests are **squash-merged**, so the **PR title becomes the commit
-on `main`** and must follow this format too (CI checks it).
+Scope = cell, module or docs area. A pull request, when there is one, is squash-merged: its title follows the
+same format.
 
 ## Releases
 
@@ -73,7 +49,6 @@ goes on a `release/vX.Y` branch cut from the tag, and the fix is merged to `main
 
 | Protection | Where |
 |---|---|
-| Pull request required, linear history, no force push, no deletion | Organization ruleset `protect-default-branch`, on every repository |
-| Squash merge only, branches deleted after merge | Repository settings |
-| No direct push to `main`, commit message format | `.githooks/` (local) |
-| PR title format (and each repository's own build) | GitHub Actions |
+| Linear history, no force push, no deletion (an admin may push directly) | Organization ruleset `protect-default-branch`, on every repository |
+| Commit message format | `.githooks/commit-msg` (local) |
+| Each repository's build and tests, after the push | GitHub Actions |
